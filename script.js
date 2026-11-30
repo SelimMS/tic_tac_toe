@@ -1,168 +1,212 @@
-const game = document.querySelector('.game')
-const ticTacToe = document.createElement('div')
-game.appendChild(ticTacToe)
-
-const gameboard = (() => {
-  const board = [
-    null, null, null,
-    null, null, null,
-    null, null, null
+const createGame = doc => {
+  const get = id => doc.getElementById(id);
+  const ui = {
+    cells: doc.querySelectorAll('.cell'),
+    status: get('status-text'),
+    reset: get('btn-reset'),
+    resetScores: get('btn-reset-scores'),
+    startingPlayer: get('btn-starting-player'),
+    pvp: get('pvp'),
+    computer: get('computer'),
+    difficulty: get('difficulty'),
+    difficultyControls: get('difficulty-controls'),
+    difficultyValue: get('difficulty-value'),
+    difficultyLabels: doc.querySelectorAll('.difficulty-options span'),
+    playerNames: get('player-names'),
+    nameOField: get('name-o-field'),
+    nameXLabel: get('name-x-label'),
+    names: [get('name-x'), get('name-o')],
+    scoreLabels: [get('label-x'), get('label-o')],
+    scoreValues: [get('score-x'), get('score-o'), get('score-draws')]
+  };
+  const state = {
+    board: Array(9).fill(''),
+    turn: 'X',
+    starter: 'X',
+    active: true,
+    vsComputer: true,
+    scores: { X: 0, O: 0, draws: 0 }
+  };
+  const winningConditions = [
+    [0, 1, 2], [3, 4, 5], [6, 7, 8],
+    [0, 3, 6], [1, 4, 7], [2, 5, 8],
+    [0, 4, 8], [2, 4, 6]
   ];
-  let currentPlayer = 0;
-  
-  const pieces = ['X', 'O'];
-  const player1 = {
-    name: 'Player 1',
-    piece: pieces[0]
+  const difficultyNames = ['Easy', 'Medium', 'Hard', 'Impossible'];
+  const emptyCells = board => board.reduce((empty, cell, index) => {
+    if (!cell) empty.push(index);
+    return empty;
+  }, []);
+  const hasWon = (board, player) => winningConditions.some(([a, b, c]) =>
+    board[a] === player && board[b] === player && board[c] === player
+  );
+  const randomMove = empty => empty[Math.floor(Math.random() * empty.length)];
+  const playerName = player => {
+    if (state.vsComputer && player === 'O') return 'Computer';
+    const index = player === 'X' ? 0 : 1;
+    return ui.names[index].value.trim() || (state.vsComputer ? 'Player' : `Player ${index + 1}`);
   };
-  
-  const player2 = {
-    name: 'Player 2',
-    piece: pieces[1]
+  const renderStartingPlayer = () => {
+    ui.startingPlayer.innerText = `Next starter: ${playerName(state.starter)} (change)`;
   };
-
-  let players = [player1, player2];
-  if (players) {
-    currentPlayer = players[0]
-  }
-
-  const switchPlayer = () => {
-    if (currentPlayer == players[0]) {
-      currentPlayer = players[1]
-    } else if (currentPlayer == players[1]) {
-      currentPlayer = players[0]
-    }
-    console.log(currentPlayer.name + "'s turn");
-    return currentPlayer;
+  const renderScores = () => {
+    ui.scoreLabels.forEach((label, index) => {
+      label.innerText = playerName(index === 0 ? 'X' : 'O');
+    });
+    [state.scores.X, state.scores.O, state.scores.draws]
+      .forEach((score, index) => { ui.scoreValues[index].innerText = score; });
   };
-
-  const makeMove = (move) => {
-    let piece = currentPlayer.piece;
-    if (board[move] === null) {
-      board[move] = piece;
+  const updateStatus = () => { ui.status.innerText = `${playerName(state.turn)}'s Turn`; };
+  const resetGame = () => {
+    state.board = Array(9).fill('');
+    state.turn = state.starter;
+    state.active = true;
+    updateStatus();
+    renderStartingPlayer();
+    ui.cells.forEach(cell => { cell.innerText = ''; });
+    if (state.vsComputer && state.turn === 'O') setTimeout(makeComputerMove, 600);
+  };
+  const resetScores = () => { state.scores = { X: 0, O: 0, draws: 0 }; };
+  const resetScoresAndNames = () => {
+    resetScores();
+    ui.names.forEach(input => { input.value = ''; });
+    updateNames();
+  };
+  const changeStarter = () => {
+    state.starter = state.starter === 'X' ? 'O' : 'X';
+    resetGame();
+  };
+  const checkResult = () => {
+    if (hasWon(state.board, state.turn)) {
+      ui.status.innerText = `${playerName(state.turn)} Wins!`;
+      state.active = false;
+      state.scores[state.turn]++;
+      state.starter = state.turn === 'X' ? 'O' : 'X';
+      renderStartingPlayer();
+      renderScores();
+    } else if (!state.board.includes('')) {
+      ui.status.innerText = 'Game ended in a draw!';
+      state.active = false;
+      state.scores.draws++;
+      state.starter = state.starter === 'X' ? 'O' : 'X';
+      renderStartingPlayer();
+      renderScores();
     } else {
-      console.log('Invalid move! Cell is already occupied.');
+      state.turn = state.turn === 'X' ? 'O' : 'X';
+      updateStatus();
     }
-    switchPlayer()
-  }
-
-  return {
-    switchPlayer,
-    board,
-    currentPlayer,
-    makeMove
-  }
-})();
-
-function resetGame() {
-  gameboard.board = [
-    null, null, null,
-    null, null, null,
-    null, null, null
-  ];
-  gameboard.currentPlayer = 0;
-}
-
-const gameDisplay = document.createElement('div')
-game.appendChild(gameDisplay)
-gameDisplay.classList.add('container')
-for (let i = 0; i < gameboard.board.length; i++) {
-  const box = document.createElement('div')
-  box.classList.add('tic')
-  box.id = i
-  gameDisplay.appendChild(box)
-  box.addEventListener('click', (e) => {
-    if (winner == null) {
-      let piece = gameboard.currentPlayer.piece
-      e.target.textContent = piece
-      console.log(e.target.id)
-      gameboard.makeMove(e.target.id)
-      checkWinner()
-      if (winner == null) {
-        winnerText.textContent = `Computer is thinking...`
-        setTimeout(() => {
-            computerMove()
-            document.getElementById(squareUsed).textContent = 'O'
-            printBoard()
-            winnerText.textContent = `Player turn...`
-            checkWinner()
-          }, 1000)
-      }
+  };
+  const play = (index, computerMove = false) => {
+    if (!state.active || state.board[index] || (state.vsComputer && state.turn === 'O' && !computerMove)) return;
+    state.board[index] = state.turn;
+    ui.cells[index].innerText = state.turn;
+    checkResult();
+    if (state.vsComputer && state.active && state.turn === 'O') {
+      setTimeout(makeComputerMove, 600);
     }
-  })
-}
-
-
-
-function printBoard() {
-  console.log('Current Board:');
-  let printedBoard = []
-  let displayBoard = []
-  printedBoard = gameboard.board.map(item => item ?? '-')
-  for (let i = 0; i < printedBoard.length; i += 3) {
-    const chunk = printedBoard.slice(i, i + 3).join(", ");
-    const separator = (i + 3 < printedBoard.length) ? " |" : "";
-    console.log(`${chunk}${separator}`);
-    displayBoard.push(`${chunk}`)
-  }
-  console.log(displayBoard)
-}
-
-function startGame() {
-  console.log('Starting Tic-Tac-Toe Game!');
-  printBoard();
-}
-
-let winner = null
-const winnerText = document.createElement('p')
-game.append(winnerText)
-winnerText.classList.add('winnerText')
-const winning_combos = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
-function checkWinner() {
-  const board = gameboard.board
-  for (const combo of winning_combos) {
-    const [a, b, c] = combo;
-    if (board[a] && board[a] === board[b] && board[a] === board[c]) {
-      console.log(`${board[a]} is the Winner`)
-      winner = board[a]
-      winnerText.textContent = `${winner} is the winner`
+  };
+  const findImmediateMove = player => {
+    for (const index of emptyCells(state.board)) {
+      state.board[index] = player;
+      const wins = hasWon(state.board, player);
+      state.board[index] = '';
+      if (wins) return index;
     }
+    return -1;
+  };
+  const findTacticalMove = empty => {
+    let move = findImmediateMove('O');
+    if (move === -1) move = findImmediateMove('X');
+    return move === -1 ? randomMove(empty) : move;
+  };
+  const minimax = (board, depth, maximizing) => {
+    if (hasWon(board, 'O')) return 10 - depth;
+    if (hasWon(board, 'X')) return depth - 10;
+    const empty = emptyCells(board);
+    if (!empty.length) return 0;
+    let best = maximizing ? -Infinity : Infinity;
+    const player = maximizing ? 'O' : 'X';
+    for (const index of empty) {
+      board[index] = player;
+      const score = minimax(board, depth + 1, !maximizing);
+      board[index] = '';
+      best = maximizing ? Math.max(best, score) : Math.min(best, score);
+    }
+    return best;
+  };
+  const findBestMove = () => {
+    let best = -Infinity, move = -1;
+    for (const index of emptyCells(state.board)) {
+      state.board[index] = 'O';
+      const score = minimax(state.board, 0, false);
+      state.board[index] = '';
+      if (score > best) [best, move] = [score, index];
+    }
+    return move;
+  };
+  function makeComputerMove() {
+    const empty = emptyCells(state.board);
+    if (!empty.length || !state.active || !state.vsComputer || state.turn !== 'O') return;
+    let move;
+    switch (Number(ui.difficulty.value)) {
+      case 1: move = findTacticalMove(empty); break;
+      case 2: move = Math.random() < 0.15 ? findTacticalMove(empty) : findBestMove(); break;
+      case 3: move = findBestMove(); break;
+      default: move = randomMove(empty);
+    }
+    play(move, true);
   }
-  const isTie = board.every(cell => cell !== null);
-  if (isTie) {
-    return "Tie"
-  }
-  return null;
-}
+  const setMode = vsComputer => {
+    const changed = state.vsComputer !== vsComputer;
+    state.vsComputer = vsComputer;
+    ui.playerNames.hidden = false;
+    ui.nameXLabel.innerText = vsComputer ? 'Player name' : 'Player 1 name';
+    ui.names[0].placeholder = vsComputer ? 'Player' : 'Player 1';
+    ui.nameOField.hidden = vsComputer;
+    ui.difficultyControls.hidden = !vsComputer;
+    ui.computer.classList.toggle('active', vsComputer);
+    ui.pvp.classList.toggle('active', !vsComputer);
+    if (changed) {
+      ui.names.forEach(input => { input.value = ''; });
+      state.starter = 'X';
+      resetScores();
+    }
+    renderScores();
+    resetGame();
+  };
+  const updateDifficulty = () => {
+    const index = Number(ui.difficulty.value);
+    ui.difficultyValue.innerText = difficultyNames[index];
+    ui.difficulty.setAttribute('aria-valuetext', difficultyNames[index]);
+    ui.difficultyLabels.forEach((label, i) => {
+      label.classList.toggle('selected', i === index);
+    });
+  };
+  const updateNames = () => {
+    renderScores();
+    renderStartingPlayer();
+    if (state.active) updateStatus();
+    else if (hasWon(state.board, state.turn)) {
+      ui.status.innerText = `${playerName(state.turn)} Wins!`;
+    }
+  };
+  const initialize = () => {
+    ui.cells.forEach((cell, index) => cell.addEventListener('click', () => play(index)));
+    ui.nameXLabel.innerText = state.vsComputer ? 'Player name' : 'Player 1 name';
+    ui.names[0].placeholder = state.vsComputer ? 'Player' : 'Player 1';
+    ui.reset.addEventListener('click', resetGame);
+    ui.resetScores.addEventListener('click', resetScoresAndNames);
+    ui.startingPlayer.addEventListener('click', changeStarter);
+    ui.pvp.addEventListener('click', () => setMode(false));
+    ui.computer.addEventListener('click', () => setMode(true));
+    ui.difficulty.addEventListener('input', updateDifficulty);
+    ui.names.forEach(input => input.addEventListener('input', updateNames));
+    updateDifficulty();
+    renderScores();
+    renderStartingPlayer();
+    updateStatus();
+  };
+  return initialize;
+};
 
-let squareUsed = null
-function computerMove() {
-  const board = gameboard.board
-  const randomNumber = Math.floor((Math.random() * 9))
-  const emptySquare = board.findIndex((element) => element == null)
-  console.log('Computer is thinking...')
-  if (board[randomNumber] === null) {
-    gameboard.makeMove(randomNumber)
-    squareUsed = randomNumber
-  } else {
-    gameboard.makeMove(emptySquare)
-    squareUsed = emptySquare
-  }
-  return squareUsed
-  checkWinner()
-}
-
-
-startGame();
-// gameboard.makeMove(0)
-// printBoard()
-// computerMove()
-// printBoard()
-// gameboard.makeMove(4)
-// printBoard()
-// computerMove()
-// printBoard()
-// gameboard.makeMove(8)
-// printBoard()
-// computerMove()
-// printBoard()
+createGame(document)();
